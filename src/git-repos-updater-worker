@@ -1,0 +1,100 @@
+#!/bin/sh
+
+# Update the notified git repositories.
+
+# Copyright 2025 Bob Proulx <bob@proulx.com>
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Ensure a standard behavior regardless of caller locale setting.
+export LC_ALL=C
+
+# Use a semaphore such that this program is only ever run as a
+# singleton with only one process ever running at a time.
+
+lock=/tmp/global.git-repos-updater-worker.lock
+
+# Check for stale locks.
+if [ -e "$lock" ]; then
+    if [ -n "$(find "$lock" -mtime +1 -print 2>/dev/null)" ]; then
+	: Older lock file found.  Must be stale.  Complain.
+	echo "Old lock found.  Stale?" 1>&2
+	ls -ld "$lock" 1>&2
+	exit 1
+    fi
+fi
+
+# Atomic test-and-set operation 'mkdir' used as a semaphore.
+if ! mkdir "$lock" 2>/dev/null; then
+    : Another process got the semaphore and is now running.  They run, we exit.
+    exit 0
+fi
+: "debug: Semaphore $lock created."
+
+# On exit remove the flag saying we are running.
+
+cleanup() {
+    rmdir "$lock"
+}
+sighandler() {
+    echo "$progname: signal $1 received, cleaning up." 1>&2
+    cleanup
+    trap - $1                 # reset to default
+    kill -$1 $$               # exit due to signal
+}
+trap 'cleanup' EXIT
+trap 'sighandler HUP' HUP
+trap 'sighandler INT' INT
+trap 'sighandler QUIT' QUIT
+trap 'sighandler TERM' TERM
+
+# Avoiding using a pipeline in order to avoid creating a subshell so
+# that this is all handled in the current shell and variables may be
+# passed out of the loop.  Initially I needed to pass variables out of
+# the loop.  That has been refactored out.  Therefore this could use a
+# pipeline now which would probably appear to be more obvious to the
+# casual observer.  But here we are.
+#
+# Loop while there are files in the queue indicating work to be done.
+# Wait and sleep as needed until the file is at least two minutes old
+# indicating that the upstream has paused updating a project.  Because
+# updates to projects tend to be clumped.  Do this as a shell here-doc
+# to avoid the pipeline to avoid running in a subshell.
+
+# While there are files in the queue for processing...
+while [ -n "$(find $HOME/var/git-repos-update -type f -print)" ]; do
+    # While files are old enough to indicate that push actions have finished.
+    while IFS= read -r line; do
+	# Due to the use of the heredoc if the find is empty we will still
+	# read one blank line.  Ignore it and skip it.
+	test -n "$line" || break	# end of find list
+	# We act upon the event and also remove the event trigger.
+	echo + rm -f "$line"
+	rm -f "$line"
+	# If the rsync fails then the hourly cron will fix it.
+	repo=$(echo "$line" | sed "s@$HOME/var/git-repos-update/@@;s@%2F@/@g")
+	# Out of paranoia let's not use --delete here.  The hourly mirror
+	# will handle it.  The $repo part is validated in the script
+	# git-repos-updater but best to be a little paranoid.
+	logger -t git-repos-updater-worker "rsync -rlt rsync://rsync.git.sv.gnu.org/git/$repo/ $HOME/var/git/$repo/"
+	rsync -rlt rsync://rsync.git.sv.gnu.org/git/$repo/ $HOME/var/git/$repo/
+    done <<EOF
+$(find $HOME/var/git-repos-update -type f ! -newermt '2 minutes ago' -print)
+EOF
+    # If there are files but not yet old enough to be acted upon then
+    # sleep and repeat until they are old enough to be acted upon.
+    sleep 15
+done
+
+# Worker is done and exiting.
+exit 0

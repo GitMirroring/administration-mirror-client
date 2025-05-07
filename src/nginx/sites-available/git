@@ -1,0 +1,88 @@
+##
+## NGINX configuration for git.{sv,savannah}.{gnu,nongnu}.org
+##
+
+client_body_timeout 10s;
+client_header_timeout 10s;
+
+# Generic catch-all to support munin status plus redirect.
+server {
+	# default_server for http:// generic access
+	# allows round-robin DNS with mismatched names
+	listen 80 default_server;
+	listen [::]:80 default_server;
+	location = /.well-known { return 302 $request_uri/; }
+	location /.well-known/ { autoindex on; root /var/local/dehydrated/www; }
+
+	root /var/www/html;
+	index index.html index.htm index.nginx-debian.html;
+
+	location = /nginx_status {
+		stub_status on;
+		allow 127.0.0.1;
+		allow ::1;
+		deny all;
+	}
+
+	include sites-available/git-http.inc;
+	include sites-available/gitweb.inc;
+	include sites-available/cgit.inc;
+
+}
+
+server {
+	server_name https.git.savannah.gnu.org
+		    https.git.savannah.nongnu.org;
+	listen 443 ssl;
+	listen [::]:443 ssl;
+	ssl_certificate /var/local/dehydrated/certs/https.git.savannah.gnu.org/fullchain.pem;
+	ssl_certificate_key /var/local/dehydrated/certs/https.git.savannah.gnu.org/privkey.pem;
+	include ssl_params.local;
+	location = /.well-known { return 302 $request_uri/; }
+	location /.well-known/ { autoindex on; root /var/local/dehydrated/www; }
+
+	root /var/www/html;
+	index index.html index.htm index.nginx-debian.html;
+
+	include sites-available/git-http.inc;
+
+	location = / { return 302 $request_uri/git/; }
+}
+
+server {
+	server_name gitweb.git.savannah.gnu.org
+		    gitweb.git.savannah.nongnu.org;
+	listen 443 ssl;
+	listen [::]:443 ssl;
+	ssl_certificate /var/local/dehydrated/certs/gitweb.git.savannah.gnu.org/fullchain.pem;
+	ssl_certificate_key /var/local/dehydrated/certs/gitweb.git.savannah.gnu.org/privkey.pem;
+	include ssl_params.local;
+	location = /.well-known { return 302 $request_uri/; }
+	location /.well-known/ { autoindex on; root /var/local/dehydrated/www; }
+
+	root /var/www/html;
+	index index.html index.htm index.nginx-debian.html;
+
+	include sites-available/gitweb.inc;
+	location = / { return 302 $request_uri/gitweb/; }
+
+}
+
+server {
+	server_name cgit.git.savannah.gnu.org
+		    cgit.git.savannah.nongnu.org;
+	listen 443 ssl;
+	listen [::]:443 ssl;
+	ssl_certificate /var/local/dehydrated/certs/cgit.git.savannah.gnu.org/fullchain.pem;
+	ssl_certificate_key /var/local/dehydrated/certs/cgit.git.savannah.gnu.org/privkey.pem;
+	include ssl_params.local;
+	location = /.well-known { return 302 $request_uri/; }
+	location /.well-known/ { autoindex on; root /var/local/dehydrated/www; }
+
+	root /var/www/html;
+	index index.html index.htm index.nginx-debian.html;
+
+	include sites-available/cgit.inc;
+	location = / { return 302 $request_uri/cgit/; }
+
+}

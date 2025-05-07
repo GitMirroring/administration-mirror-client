@@ -1,0 +1,19 @@
+# m h  dom mon dow   command
+
+# The default vixie-cron PATH is "/usr/bin:/bin", overriding the environment.
+PATH="/home/mirrorer/bin:/usr/local/bin:/bin:/usr/bin:/usr/games"
+# Setting PATH is a vixie-cron extension.
+# Variables are not expanded.  Quotes are optional.
+
+# field descriptions
+# minute (0-59),
+#   hour (0-23),
+#     day of the month (1-31),),
+#       month of year (1-12),
+#         day of the week (0-6 with 0=Sunday).
+
+# Every hour run a full global sync to catch any missed notifications.
+45 * * * *      $HOME/bin/git-repos-update-all
+
+# Start this up at system reboot time.
+@reboot         $HOME/bin/git-repos-notify-catcher

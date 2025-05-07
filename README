@@ -1,0 +1,61 @@
+This is a small collection of files needed to set up a remote mirror
+of a source repository.
+
+The UDP catcher server requires Perl to be installed.
+
+The UDP catcher daemon receives notifications from the primary server
+whenever there is an update.  The git-repos-notify-catcher calls the
+git-repos-updater to queue the task.  Every file updated on the
+primary flings a UDP packet to all secondaries.  To avoid thrashing we
+queue the task and wait until the updates have calmed down and stopped
+for a minute or two and then trigger an rsync update.
+
+An unprivileged non-root mirrorer user is used to operate everything.
+It only has write permission in its own home directory.  This limits
+the security ramifications of an exploit.
+
+git-repos-notify-catcher invokes git-repos-updater to write the tasks
+queue to the $HOME/var/git-repos-update/ directory.  These are written
+as the filename with percent encoding.  This is a simple touch update
+and the file timestamp is used for a simple queue.
+
+git-repos-updater invokes git-repos-updater-worker to watch the queued
+tasks.  Since updates most often are pushed with many updates all
+together we avoid thrashing by waiting until the updates have paused
+for a minute or two and then invoking rsync to sync the repositories.
+
+git-repos-updater-worker writes the mirror to the $HOME/var/git
+directory.  This directory must then be configured by the other
+standard nginx and cgit and gitweb and git-daemon software to perform
+the actual functions.
+
+git-repos-update-all is called hourly by cron to update all
+repositories.  This is needed in case the network is offline or a
+system is offline when the update happens.  This is part of a long
+used standard paradigm.  Update when notified but update periodically
+to cover any time that update notifications happen to be lost.
+
+This assumes that rsync has been configured on the server to allow the
+secondaries to rsync an update from the primary.
+
+Source checkout.  
+
+    mkdir ~/src && cd ~/src
+    git clone http://http.git.savannah.gnu.org/git/mirror-client.git
+    cd mirror-client
+    ./bootstrap
+    ./configure --prefix=$HOME
+    make install BINDIR=$HOME/bin
+    crontab < src/mirrorer.cron
+
+This will set up the mirror.  After this the standard nginx and
+git-daemon must be configured.
+
+All of the files in this collection are free software.
+
+Copyright 2025 Bob Proulx
+
+Copying and distribution of this file, with or without modification,
+are permitted in any medium without royalty provided the copyright
+notice and this notice are preserved.  This file is offered as-is,
+without any warranty.

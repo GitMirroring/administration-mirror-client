@@ -1,0 +1,60 @@
+#!/bin/sh
+
+# Update the notified git repositories.
+
+# Copyright 2025 Bob Proulx <bob@proulx.com>
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Ensure a standard behavior regardless of caller locale setting.
+export LC_ALL=C
+
+# $1 contains untrusted data.  It arrived from the network.  It WILL
+# sometimes be garbage.  This must be guarded against.  All use of $1
+# must be validated.
+
+# echo "arg=:$1:"
+
+# Validate the argument.  It is untrusted data from the network.
+
+argvalid=false
+# of the form emacs/org-mode.git
+if expr "$1" : "[-[:alnum:]]*/[-[:alnum:]]*\.git$" >/dev/null; then
+    argvalid=true
+    # Encode directory '/' delimiters to %2F to be stored as a file name.
+    repo=$(printf "%s\n" "$1" | sed 's@/@%2F@g')
+fi
+
+# of the form 3dldf.git
+if expr "$1" : "[-[:alnum:]]*\.git$" >/dev/null; then
+    argvalid=true
+    repo=$1
+fi
+
+# Note that the above pattern validation does now allow "." or ".." to
+# be used as that is not matched in the [:alnum:] character class
+# preventing any possibility of someone using a relative path to try
+# to crawl out of the directory.
+
+if ! $argvalid; then
+    # The Internet is filled with scanners and probers.  Ignore them.
+    # Ignore the Internet background radiation that pokes here.
+    exit 0
+fi
+
+mkdir -p $HOME/var/git-repos-update
+touch $HOME/var/git-repos-update/$repo
+logger -t git-repos-updater "Queued $1: Calling git-repos-updater-worker"
+git-repos-updater-worker &
+
+exit 0

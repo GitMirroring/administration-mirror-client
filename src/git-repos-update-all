@@ -1,0 +1,32 @@
+#!/bin/sh
+
+# Hourly global update of the entire git repository directory.
+
+# Copyright 2025 Bob Proulx <bob@proulx.com>
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+# Ensure a standard behavior regardless of caller locale setting.
+export LC_ALL=C
+
+# This script is called hourly by all of the mirrors.  Avoid creating
+# a thundering herd problem by waiting a small random amount of time
+# to skew this action so that they do not all happen at the same time.
+# To avoid this sleep a small random amount of time.  This incantation
+# is portable to every OS I have ever used.
+delay=$(awk -v s=$$$(date +%M%S) -v rw=600 \
+	    'BEGIN{srand(s);print(int(rw*rand()));}')
+sleep $delay
+
+rsync -rlt --delete rsync.git.sv.gnu.org::git/ $HOME/var/git/

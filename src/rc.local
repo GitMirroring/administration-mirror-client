@@ -1,0 +1,21 @@
+#!/bin/sh
+
+# Start local daemons generically in an init independent way.
+
+# Copyright 2024 Bob Proulx <bob@proulx.com>
+#
+# Copying and distribution of this file, with or without modification,
+# are permitted in any medium without royalty provided the copyright
+# notice and this notice are preserved.  This file is offered as-is,
+# without any warranty.
+
+# Start the git-daemon read-only git access daemon.
+mkdir -p /run/git
+chown nobody /run/git
+(cd /run/git &&
+     env -i HOME=/run/git PATH=/usr/local/bin:/usr/bin:/bin \
+         su -s /bin/sh -c \
+         "git daemon --reuseaddr --init-timeout=10 --timeout=28800 --max-connections=30 --pid-file=/run/git/git-daemon.pid --export-all --base-path=/home/mirrorer/var/git --detach" \
+         nobody)
+
+exit 0
