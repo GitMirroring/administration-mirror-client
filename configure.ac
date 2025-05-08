@@ -13,7 +13,7 @@ dnl Process this file with autoconf to produce a configure script.
 # GNU General Public License for more details.
 
 # You should have received a copy of the GNU General Public License
-# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 AC_INIT([mirror-server],[0.0~0])
 AM_INIT_AUTOMAKE([-Wall])
