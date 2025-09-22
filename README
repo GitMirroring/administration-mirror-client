@@ -41,7 +41,7 @@ secondaries to rsync an update from the primary.
 Source checkout.  
 
     mkdir ~/src && cd ~/src
-    git clone http://http.git.savannah.gnu.org/git/mirror-client.git
+    git clone http://http.git.savannah.gnu.org/git/administration/mirror-client.git
     cd mirror-client
     ./bootstrap
     ./configure --prefix=$HOME
